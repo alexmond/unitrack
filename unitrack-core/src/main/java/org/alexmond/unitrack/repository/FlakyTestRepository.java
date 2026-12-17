@@ -1,5 +1,6 @@
 package org.alexmond.unitrack.repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -58,7 +59,8 @@ public interface FlakyTestRepository extends JpaRepository<FlakyTest, Long> {
 	 * Flaky-test count per project in one pass — the board's batch query (avoids running
 	 * {@link #findFlakyStats} once per project). Same flakiness rule: a test is flaky
 	 * when it both passed and failed within a single commit. Projects with no flaky tests
-	 * are absent.
+	 * are absent. Only runs created at or after {@code since} are considered (pass the
+	 * epoch for the full history).
 	 */
 	@Query(nativeQuery = true, value = """
 			SELECT pcn.project_id AS projectId, COUNT(*) AS cnt
@@ -72,7 +74,7 @@ public interface FlakyTestRepository extends JpaRepository<FlakyTest, Long> {
 			               MAX(CASE WHEN tc.status IN ('FAILED', 'ERROR') THEN 1 ELSE 0 END) AS failed_c
 			        FROM test_case_result tc
 			        JOIN test_run tr ON tr.id = tc.run_id
-			        WHERE tr.commit_sha IS NOT NULL
+			        WHERE tr.commit_sha IS NOT NULL AND tr.created_at >= :since
 			        GROUP BY tr.project_id, tc.class_name, tc.name, tr.commit_sha
 			    ) per
 			    GROUP BY per.project_id, per.class_name, per.name
@@ -80,6 +82,6 @@ public interface FlakyTestRepository extends JpaRepository<FlakyTest, Long> {
 			) pcn
 			GROUP BY pcn.project_id
 			""")
-	List<ProjectFlakyCount> flakyCountsPerProject();
+	List<ProjectFlakyCount> flakyCountsPerProject(@Param("since") LocalDateTime since);
 
 }

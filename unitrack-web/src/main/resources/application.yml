@@ -135,6 +135,11 @@ info:
     component: unitrack-web
 
 unitrack:
+  # Flaky-test detection. The health board's per-project flaky count scans every test result
+  # in this look-back window (by run created_at); 0 or negative = full history (slow on large
+  # installs). A project's own flaky-tests page is unaffected and always covers all history.
+  flaky:
+    board-window-days: ${UNITRACK_FLAKY_BOARD_WINDOW_DAYS:30}
   # Ingest size guards — hard caps on the DECOMPRESSED bytes of a single uploaded part, so a
   # pathologically large (or gzip-bombed) report fails fast with a clear message instead of
   # OOM-ing the process. Reports are still DOM/full-document parsed, so their cap is sized to

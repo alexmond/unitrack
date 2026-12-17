@@ -1,5 +1,7 @@
 package org.alexmond.unitrack.report;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
@@ -7,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import lombok.RequiredArgsConstructor;
+import org.alexmond.unitrack.config.FlakyProperties;
 import org.alexmond.unitrack.domain.FlakyStatus;
 import org.alexmond.unitrack.domain.FlakyTest;
 import org.alexmond.unitrack.domain.Project;
@@ -24,6 +27,8 @@ public class FlakyTestService {
 	private final FlakyTestRepository flakyTests;
 
 	private final ProjectRepository projects;
+
+	private final FlakyProperties props;
 
 	/**
 	 * Live-detected flaky tests for a project, merged with any stored quarantine state.
@@ -49,13 +54,21 @@ public class FlakyTestService {
 	/**
 	 * Flaky-test counts for every project in one query — the board's batch fetch (avoids
 	 * running the detection query once per project). Projects with no flaky tests map to
-	 * 0 via the caller.
+	 * 0 via the caller. Only runs within {@code unitrack.flaky.board-window-days} are
+	 * scanned (all history when that is zero or negative), so a project's board count can
+	 * be lower than the all-time figure on its flaky-tests page.
 	 */
 	@Transactional(readOnly = true)
 	public Map<Long, Long> flakyCountsByProject() {
 		Map<Long, Long> counts = new HashMap<>();
-		flakyTests.flakyCountsPerProject().forEach((c) -> counts.put(c.getProjectId(), c.getCnt()));
+		flakyTests.flakyCountsPerProject(boardSince()).forEach((c) -> counts.put(c.getProjectId(), c.getCnt()));
 		return counts;
+	}
+
+	private LocalDateTime boardSince() {
+		int days = this.props.getBoardWindowDays();
+		Instant since = (days > 0) ? Instant.now().minus(Duration.ofDays(days)) : Instant.EPOCH;
+		return LocalDateTime.ofInstant(since, ZoneOffset.UTC);
 	}
 
 	private FlakyTestView toView(FlakyStat stat, Map<String, FlakyTest> stored) {
